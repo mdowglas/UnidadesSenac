@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SESC Analytics</title>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/apexcharts"></script>
+
+  <style>
+    :root {
+      --bg-base: #050505;
+      --panel-bg: rgba(18, 18, 20, 0.65);
+      --panel-border: rgba(255, 255, 255, 0.06);
+      --text-main: #ffffff;
+      --text-muted: #8a8a93;
+      --neon-blue: #00f0ff;
+      --neon-purple: #8a2be2;
+      --neon-green: #00ff66;
+      --neon-orange: #ffaa00;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; }
+
+    body {
+      background-color: var(--bg-base); color: var(--text-main); min-height: 100vh;
+      overflow-x: hidden; position: relative; padding: 30px 20px;
+    }
+
+    .aurora-bg { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: -1; overflow: hidden; pointer-events: none; }
+    .aurora-orb { position: absolute; border-radius: 50%; filter: blur(120px); opacity: 0.4; animation: float 20s infinite alternate ease-in-out; }
+    .orb-1 { width: 500px; height: 500px; background: var(--neon-purple); top: -10%; left: -10%; }
+    .orb-2 { width: 600px; height: 600px; background: rgba(0, 240, 255, 0.3); bottom: -20%; right: -10%; animation-delay: -5s; }
+    @keyframes float { 0% { transform: translate(0, 0) scale(1); } 100% { transform: translate(100px, 50px) scale(1.2); } }
+
+    .container { max-width: 1500px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; position: relative; z-index: 1; }
+
+    .glass {
+      background: var(--panel-bg); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--panel-border); border-radius: 20px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.1);
+    }
+
+    header { display: flex; justify-content: space-between; align-items: center; padding: 24px 32px; flex-wrap: wrap; gap: 20px; }
+    .logo-area h1 { font-size: 2rem; font-weight: 800; color: var(--neon-blue); letter-spacing: -0.5px; }
+    .logo-area p { color: var(--text-muted); font-size: 0.9rem; font-weight: 400; margin-top: 4px; }
+    .filters { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+    .custom-select {
+      background: rgba(15, 23, 42, 0.8); color: var(--text-main); border: 1px solid var(--panel-border);
+      padding: 12px 20px; border-radius: 12px; font-size: 0.95rem; font-weight: 600; outline: none; cursor: pointer;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2); transition: border-color 0.3s;
+    }
+    .custom-select:hover { border-color: var(--neon-blue); }
+    .custom-select option { background: var(--bg-base); }
+
+    /* BENTO GRID SUPERIOR */
+    .bento-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .kpi-card { padding: 20px; display: flex; flex-direction: column; justify-content: space-between; position: relative; min-height: 180px; }
+    .kpi-title { color: var(--text-muted); font-size: 0.75rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1.2px; }
+    .kpi-value { font-size: 2.6rem; font-weight: 800; color: var(--text-main); line-height: 1.1; margin-top: 4px; }
+    .kpi-sub { font-size: 0.8rem; font-weight: 600; margin-top: 4px; }
+    
+    .goal-card-top { display: flex; flex-direction: column; justify-content: space-between; }
+    .goal-content-flex { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; }
+    .goal-chart-box { width: 75px; height: 75px; display: flex; justify-content: center; align-items: center; margin-right: -5px; }
+    .lightning-icon { position: absolute; top: 20px; right: 20px; color: var(--neon-orange); }
+
+    .grid-2-cols { display: grid; grid-template-columns: 1.2fr 0.8fr; gap: 24px; }
+    .main-chart-card { padding: 24px; display: flex; flex-direction: column; }
+    .chart-header { font-size: 1.1rem; font-weight: 600; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; }
+    .chart-body { flex: 1; width: 100%; min-height: 300px; }
+    
+    .ranking-card { padding: 24px; display: flex; flex-direction: column; }
+    .scrollable-rank { flex: 1; max-height: 340px; overflow-y: auto; padding-right: 12px; margin-top: 8px; }
+    .scrollable-rank::-webkit-scrollbar { width: 6px; }
+    .scrollable-rank::-webkit-scrollbar-track { background: rgba(255,255,255,0.02); border-radius: 10px; }
+    .scrollable-rank::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 10px; }
+    .scrollable-rank::-webkit-scrollbar-thumb:hover { background: var(--neon-blue); }
+
+    .rank-list { display: flex; flex-direction: column; gap: 12px; }
+    .rank-item { display: flex; align-items: center; justify-content: space-between; padding: 16px; border-radius: 12px; background: rgba(255,255,255,0.02); border: 1px solid transparent; transition: all 0.3s; }
+    .rank-item:hover { background: rgba(255,255,255,0.05); }
+    .rank-item.top-1 { background: linear-gradient(90deg, rgba(255,170,0,0.1), transparent); border-left: 4px solid var(--neon-orange); }
+    .rank-left { display: flex; align-items: center; gap: 16px; width: 100%; }
+    .rank-num { font-size: 1.2rem; font-weight: 800; color: var(--text-muted); width: 24px; text-align: center; }
+    .rank-item.top-1 .rank-num { color: var(--neon-orange); text-shadow: 0 0 10px var(--neon-orange); }
+    .rank-name { font-weight: 600; font-size: 1.05rem; }
+    .rank-score { font-size: 1.4rem; font-weight: 800; color: var(--text-main); text-align: right; }
+    .progress-bar-bg { width: 120px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 10px; overflow: hidden; margin-top: 6px; }
+    .progress-bar-fill { height: 100%; background: var(--neon-blue); border-radius: 10px; box-shadow: 0 0 10px var(--neon-blue); transition: width 0.5s ease; }
+
+    /* CARROSSEL ELITE VENDAS (TOP 20) */
+    .elite-section { padding: 24px; }
+    .elite-header-flex { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .carousel-controls { display: flex; gap: 8px; }
+    .carousel-btn {
+      background: rgba(255, 255, 255, 0.05); border: 1px solid var(--panel-border);
+      color: var(--text-main); width: 38px; height: 38px; border-radius: 10px;
+      font-size: 1.3rem; line-height: 1; cursor: pointer; transition: all 0.2s;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .carousel-btn:hover { border-color: var(--neon-blue); color: var(--neon-blue); background: rgba(0, 240, 255, 0.08); }
+
+    .elite-grid {
+      display: flex; gap: 16px; margin-top: 16px;
+      overflow-x: auto; scroll-behavior: smooth;
+      scroll-snap-type: x mandatory;
+      scrollbar-width: none;
+      padding-top: 4px;
+    }
+    .elite-grid::-webkit-scrollbar { display: none; }
+
+    .elite-card {
+      flex: 0 0 calc(20% - 13px);
+      scroll-snap-align: start;
+      background: rgba(255,255,255,0.02); border: 1px solid var(--panel-border);
+      border-radius: 16px; padding: 24px 16px; text-align: center;
+      position: relative; transition: transform 0.2s, border-color 0.2s;
+    }
+    .elite-card:hover { transform: translateY(-4px); border-color: rgba(255,255,255,0.2); }
+    .elite-card.top-1 { border-color: var(--neon-orange); background: linear-gradient(180deg, rgba(255,170,0,0.08), transparent); }
+    .elite-card.top-2 { border-color: #c0c0c0; background: linear-gradient(180deg, rgba(192,192,192,0.06), transparent); }
+    .elite-card.top-3 { border-color: #cd7f32; background: linear-gradient(180deg, rgba(205,127,50,0.06), transparent); }
+    .elite-rank-badge {
+      position: absolute; top: 12px; left: 14px;
+      font-size: 0.75rem; font-weight: 800; color: var(--text-muted);
+    }
+    .elite-card.top-1 .elite-rank-badge { color: var(--neon-orange); }
+    .elite-card.top-2 .elite-rank-badge { color: #d4d4d8; }
+    .elite-card.top-3 .elite-rank-badge { color: #e09f5a; }
+
+    /* RAIO-X DETALHADO */
+    .drilldown-section { padding: 32px; display: flex; flex-direction: column; gap: 24px; }
+    .drilldown-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding-bottom: 24px; border-bottom: 1px solid var(--panel-border); }
+    .select-premium { background: rgba(0,0,0,0.3); border: 1px solid var(--neon-blue); color: var(--text-main); padding: 12px 24px; border-radius: 12px; font-size: 1.1rem; font-weight: 600; cursor: pointer; outline: none; }
+    .select-premium option { background: var(--bg-base); color: var(--text-main); }
+    .unit-summary-box { display: flex; gap: 32px; }
+    .summary-stat { display: flex; flex-direction: column; align-items: flex-end; }
+    .summary-label { font-size: 0.85rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+    .summary-val { font-size: 2rem; font-weight: 800; line-height: 1.2; }
+    .table-container { overflow-x: auto; }
+    .premium-table { width: 100%; border-collapse: collapse; text-align: center; }
+    .premium-table th { padding: 16px; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; color: var(--text-muted); font-weight: 600; border-bottom: 1px solid rgba(255,255,255,0.1); }
+    .premium-table td { padding: 16px; border-bottom: 1px solid rgba(255,255,255,0.03); font-size: 1rem; }
+    .premium-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+    .col-op { text-align: left; font-weight: 600; font-size: 1.05rem; }
+    .col-total { font-weight: 800; color: var(--neon-orange); font-size: 1.2rem; }
+    .month-val { display: inline-block; width: 32px; height: 32px; line-height: 32px; border-radius: 8px; font-weight: 600; }
+    .val-zero { color: rgba(255,255,255,0.15); }
+    .val-active { background: rgba(0, 240, 255, 0.1); color: var(--neon-blue); border: 1px solid rgba(0, 240, 255, 0.2); }
+
+    @media (max-width: 1400px) { .bento-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 1200px) {
+      .grid-2-cols { grid-template-columns: 1fr; }
+      .elite-card { flex: 0 0 calc(33.33% - 11px); }
+    }
+    @media (max-width: 768px) {
+      .bento-grid { grid-template-columns: 1fr; }
+      .elite-card { flex: 0 0 80%; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="aurora-bg"><div class="aurora-orb orb-1"></div><div class="aurora-orb orb-2"></div></div>
+
+  <div class="container">
+    <header class="glass">
+      <div class="logo-area">
+        <h1>Centro de Comando SESC</h1>
+        <p id="statusAtualizacao">Sincronizando dados em tempo real...</p>
+      </div>
+      <div class="filters">
+        <select class="custom-select" id="filterMesGlobal" onchange="aplicarFiltroGlobal()">
+          <option value="total">📈 Ano Todo (Total)</option>
+        </select>
+        <select class="custom-select" id="filterUnidadeGlobal" onchange="aplicarFiltroGlobal()">
+          <option value="todas">🏢 Todas as Unidades</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- BENTO GRID SUPERIOR -->
+    <div class="bento-grid">
+      <div class="glass kpi-card goal-card-top">
+        <div>
+          <div class="kpi-title" id="metaTitulo">Atingimento da Meta</div>
+          <div class="kpi-value" id="kpiTotal">0</div>
+          <div class="kpi-sub" id="metaLabel" style="color: var(--neon-green);">Meta: 0 Cartões</div>
+        </div>
+        <div class="goal-content-flex">
+          <div style="font-size: 0.7rem; color: var(--text-muted);">Progresso</div>
+          <div class="goal-chart-box" id="chartRadialMeta"></div>
+        </div>
+      </div>
+
+      <div class="glass kpi-card">
+        <svg class="lightning-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        <div>
+          <div class="kpi-title" id="kpiProjecaoLabel">Projeção Real</div>
+          <div class="kpi-value" id="kpiProjecao">0</div>
+        </div>
+        <div>
+          <div class="kpi-sub" id="kpiProjecaoStatus" style="color: var(--neon-green); font-size: 0.75rem;">Calculando...</div>
+        </div>
+      </div>
+
+      <div class="glass kpi-card" style="border-left: 4px solid var(--neon-purple);">
+        <div>
+          <div class="kpi-title">Unidades Operantes</div>
+          <div class="kpi-value" id="kpiUnidadesOperantes">0</div>
+        </div>
+        <div class="kpi-sub" style="color: var(--neon-purple); font-size: 0.75rem;">Centros ativos</div>
+      </div>
+
+      <!-- FORÇA DE VENDAS DIVIDIDA (Venderam vs Sem Vendas) -->
+      <div class="glass kpi-card" style="border-left: 4px solid var(--neon-orange);">
+        <div>
+          <div class="kpi-title">Força de Vendas</div>
+          <div style="display: flex; gap: 16px; margin-top: 6px; align-items: baseline;">
+            <div>
+              <span id="kpiForcaVendas" style="font-size: 2rem; font-weight: 800; color: var(--neon-orange);">0</span>
+              <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Venderam</div>
+            </div>
+            <div style="border-left: 1px solid rgba(255,255,255,0.1); padding-left: 16px;">
+              <span id="kpiPrecisamApoio" style="font-size: 2rem; font-weight: 800; color: var(--text-main);">0</span>
+              <div style="font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase;">Sem Vendas</div>
+            </div>
+          </div>
+        </div>
+        <div class="kpi-sub" style="color: var(--neon-orange); font-size: 0.75rem; margin-top: 4px;">Profissionais ativos</div>
+      </div>
+    </div>
+
+    <div class="grid-2-cols">
+      <div class="glass main-chart-card">
+        <div class="chart-header" id="tituloGraficoEvolucao">📈 Curva de Crescimento Mensal (Geral)</div>
+        <div class="chart-body" id="chartEvolucao"></div>
+      </div>
+      
+      <div class="glass ranking-card">
+        <div class="chart-header">🏆 Performance das Unidades (Melhor Média)</div>
+        <div class="scrollable-rank">
+          <div class="rank-list" id="rankUnidadesContainer"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass elite-section">
+      <div class="elite-header-flex">
+        <div class="chart-header" style="margin-bottom: 0;">🔥 Elite Vendas (Top 20 Operadores)</div>
+        <div class="carousel-controls">
+          <button class="carousel-btn" onclick="moverCarrossel(-1)" title="Anterior">‹</button>
+          <button class="carousel-btn" onclick="moverCarrossel(1)" title="Próximo">›</button>
+        </div>
+      </div>
+      <div class="elite-grid" id="rankOperadoresContainer"></div>
+    </div>
+
+    <div class="glass drilldown-section">
+      <div class="chart-header">🔍 Raio-X Detalhado por Unidade (Vendedor / Mês)</div>
+      <div class="drilldown-header">
+        <select class="select-premium" id="unidadeSelectRaioX" onchange="renderizarTabelaDetalhada()"></select>
+        <div class="unit-summary-box">
+          <div class="summary-stat">
+            <span class="summary-label">Total da Unidade</span>
+            <span class="summary-val" id="detalheTotalVendas" style="color: var(--neon-blue);">0</span>
+          </div>
+          <div class="summary-stat">
+            <span class="summary-label">Vendedores Ativos</span>
+            <span class="summary-val" id="detalheTotalOps" style="color: var(--neon-purple);">0</span>
+          </div>
+        </div>
+      </div>
+      <div class="table-container">
+        <table class="premium-table">
+          <thead>
+            <tr>
+              <th style="text-align: left;">Operador</th>
+              <th>Jan</th><th>Fev</th><th>Mar</th><th>Abr</th><th>Mai</th><th>Jun</th><th>Jul</th><th>Ago</th><th>Set</th><th>Out</th><th>Nov</th><th>Dez</th>
+              <th style="text-align: right; color: var(--text-main);">Total</th>
+            </tr>
+          </thead>
+          <tbody id="detalheTabelaBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    const MESES = ['jan_2026', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+    const MESES_LABELS = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+    let DADOS = {};
+    let chartMetaGlobal;
+    let chartEvolucaoGlobal;
+
+    function calcularDiasUteisMesAtual() {
+      const hoje = new Date();
+      const ano = hoje.getFullYear();
+      const mes = hoje.getMonth();
+      const diaHoje = hoje.getDate();
+      const ultimoDiaMes = new Date(ano, mes + 1, 0).getDate();
+
+      let totalUteis = 0;
+      let passadosUteis = 0;
+
+      for (let d = 1; d <= ultimoDiaMes; d++) {
+        const diaSemana = new Date(ano, mes, d).getDay();
+        if (diaSemana !== 0 && diaSemana !== 6) {
+          totalUteis++;
+          if (d <= diaHoje) passadosUteis++;
+        }
+      }
+      return { total: totalUteis || 22, passados: passadosUteis || 1 };
+    }
+
+    function moverCarrossel(direcao) {
+      const track = document.getElementById('rankOperadoresContainer');
+      if (track) {
+        track.scrollBy({ left: direcao * track.clientWidth, behavior: 'smooth' });
+      }
+    }
+
+    function carregarFiltros() {
+      const mesGlobal = document.getElementById('filterMesGlobal');
+      mesGlobal.innerHTML = '<option value="total">📈 Ano Todo (Total)</option>';
+      MESES.forEach((m, i) => mesGlobal.innerHTML += `<option value="${m}">${MESES_LABELS[i]}</option>`);
+
+      const unidGlobal = document.getElementById('filterUnidadeGlobal');
+      const unidRaioX = document.getElementById('unidadeSelectRaioX');
+      unidGlobal.innerHTML = '<option value="todas">🏢 Todas as Unidades</option>';
+      unidRaioX.innerHTML = '';
+      
+      const unidadesAlfabetico = Object.keys(DADOS).sort();
+      unidadesAlfabetico.forEach(u => {
+        unidGlobal.innerHTML += `<option value="${u}">${u}</option>`;
+        unidRaioX.innerHTML += `<option value="${u}">${u}</option>`;
+      });
+    }
+
+    function aplicarFiltroGlobal() {
+      const mesSelecionado = document.getElementById('filterMesGlobal').value;
+      const unidSelecionada = document.getElementById('filterUnidadeGlobal').value;
+      const mesAtualIdx = new Date().getMonth();
+
+      let totalVendasFiltrado = 0;
+      let totalOpsAtivos = 0;
+      let opsQueVenderamSet = new Set();
+      let opsZeradosSet = new Set();
+      let unidadesOperantesSet = new Set();
+
+      let rankUnidadesFiltrado = [];
+      let rankOperadoresFiltrado = [];
+      let vendasPorMesEvolucao = Array(12).fill(0);
+      let metasPorMesEvolucao = Array(12).fill(0);
+      let metaCalculadaGlobal = 0;
+
+      for (let unitName in DADOS) {
+        if (unidSelecionada !== 'todas' && unitName !== unidSelecionada) continue;
+        
+        const u = DADOS[unitName];
+        const vMes = mesSelecionado === 'total' ? u.total : (u.vendas && u.vendas[mesSelecionado] ? u.vendas[mesSelecionado] : 0);
+        
+        if (mesSelecionado === 'total') {
+          metaCalculadaGlobal += (u.metaAnual || 0);
+        } else {
+          metaCalculadaGlobal += (u.metasMes && u.metasMes[mesSelecionado] ? u.metasMes[mesSelecionado] : 0);
+        }
+
+        const opsDaUnidade = u.operadores ? u.operadores.length : 1;
+        totalOpsAtivos += opsDaUnidade;
+
+        if (vMes > 0) {
+          unidadesOperantesSet.add(unitName);
+        }
+
+        if (u.vendas) {
+          MESES.forEach((m, i) => {
+            vendasPorMesEvolucao[i] += (u.vendas[m] || 0);
+            metasPorMesEvolucao[i] += (u.metasMes && u.metasMes[m] ? u.metasMes[m] : 0);
+          });
+        }
+
+        if (vMes > 0 || mesSelecionado === 'total') {
+          rankUnidadesFiltrado.push({ nome: unitName, total: vMes, media: opsDaUnidade > 0 ? (vMes / opsDaUnidade) : 0, ops: opsDaUnidade });
+        }
+
+        if (u.operadores) {
+          u.operadores.forEach(op => {
+            const vOp = mesSelecionado === 'total' ? op.total : (op.vendas && op.vendas[mesSelecionado] ? op.vendas[mesSelecionado] : 0);
+            
+            if (vOp > 0) {
+              opsQueVenderamSet.add(op.nome);
+            } else {
+              opsZeradosSet.add(op.nome);
+            }
+
+            if (vOp > 0 || mesSelecionado === 'total') {
+              rankOperadoresFiltrado.push({ nome: op.nome, unidade: unitName, total: vOp });
+            }
+          });
+        }
+        totalVendasFiltrado += vMes;
+      }
+
+      rankUnidadesFiltrado.sort((a,b) => b.media - a.media);
+      rankOperadoresFiltrado.sort((a,b) => b.total - a.total);
+
+      document.getElementById('kpiTotal').innerText = totalVendasFiltrado;
+      document.getElementById('metaLabel').innerText = `Meta: ${metaCalculadaGlobal} Cartões`;
+      document.getElementById('metaTitulo').innerText = mesSelecionado === 'total' ? "Atingimento Anual" : "Atingimento Mensal";
+
+      document.getElementById('kpiUnidadesOperantes').innerText = unidadesOperantesSet.size;
+      document.getElementById('kpiForcaVendas').innerText = opsQueVenderamSet.size;
+      document.getElementById('kpiPrecisamApoio').innerText = opsZeradosSet.size;
+
+      // Cálculo de Projeção Dinâmico
+      let projecaoFinal = 0;
+      let statusTexto = "";
+      let corStatus = "var(--neon-green)";
+
+      if (mesSelecionado !== 'total') {
+        const idxMesFiltro = MESES.indexOf(mesSelecionado);
+
+        if (idxMesFiltro < mesAtualIdx) {
+          projecaoFinal = totalVendasFiltrado;
+          if (projecaoFinal >= metaCalculadaGlobal && metaCalculadaGlobal > 0) {
+            statusTexto = "✅ Meta Batida";
+            corStatus = "var(--neon-green)";
+          } else {
+            statusTexto = "📊 Mês Encerrado";
+            corStatus = "var(--neon-blue)";
+          }
+        } else if (idxMesFiltro === mesAtualIdx) {
+          const diasUteis = calcularDiasUteisMesAtual();
+          const mediaDiaria = totalVendasFiltrado / diasUteis.passados;
+          projecaoFinal = Math.round(mediaDiaria * diasUteis.total);
+
+          if (projecaoFinal >= metaCalculadaGlobal) {
+            statusTexto = "🚀 Ritmo Acelerado";
+            corStatus = "var(--neon-green)";
+          } else {
+            statusTexto = "⚠️ Abaixo do Ritmo";
+            corStatus = "var(--neon-orange)";
+          }
+        } else {
+          projecaoFinal = 0;
+          statusTexto = "⏳ Mês Futuro";
+          corStatus = "var(--text-muted)";
+        }
+      } else {
+        const mesesDecorridos = mesAtualIdx + 1;
+        const mediaMensalGeral = totalVendasFiltrado / mesesDecorridos;
+        projecaoFinal = Math.round(totalVendasFiltrado + (mediaMensalGeral * (12 - mesesDecorridos)));
+        statusTexto = "📈 Tendência Anual";
+        corStatus = "var(--neon-blue)";
+      }
+
+      document.getElementById('kpiProjecao').innerText = projecaoFinal;
+      document.getElementById('kpiProjecaoStatus').innerText = statusTexto;
+      document.getElementById('kpiProjecaoStatus').style.color = corStatus;
+
+      const percentualMeta = metaCalculadaGlobal > 0 ? Math.min(Math.round((totalVendasFiltrado / metaCalculadaGlobal) * 100), 100) : 0;
+      if (chartMetaGlobal) chartMetaGlobal.updateSeries([percentualMeta]);
+
+      // Atualiza Gráfico de 12 Meses (Vendas até o mês atual + Linha de Meta anual)
+      if (chartEvolucaoGlobal) {
+        const vendasAteMesAtual = vendasPorMesEvolucao.map((val, idx) => idx <= mesAtualIdx ? val : null);
+        chartEvolucaoGlobal.updateSeries([
+          { name: 'Vendas', type: 'area', data: vendasAteMesAtual },
+          { name: 'Meta', type: 'line', data: metasPorMesEvolucao }
+        ]);
+      }
+      document.getElementById('tituloGraficoEvolucao').innerText = unidSelecionada === 'todas' 
+        ? '📈 Curva de Crescimento Mensal (Geral)' 
+        : `📈 Curva de Crescimento Mensal (${unidSelecionada})`;
+
+      // Ranking Completo de Unidades (com rolagem)
+      const maxMedia = rankUnidadesFiltrado.length > 0 ? rankUnidadesFiltrado[0].media : 1;
+      document.getElementById('rankUnidadesContainer').innerHTML = rankUnidadesFiltrado.map((u, i) => `
+        <div class="rank-item ${i === 0 ? 'top-1' : ''}">
+          <div class="rank-left">
+            <div class="rank-num">${i + 1}</div>
+            <div style="flex:1;">
+              <div class="rank-name">${u.nome}</div>
+              <div class="progress-bar-bg"><div class="progress-bar-fill" style="width: ${(u.media / maxMedia) * 100}%"></div></div>
+              <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">Vol: ${u.total} cartões | ${u.ops} vendedor(es)</div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; text-align: right;">Média</div>
+            <div class="rank-score">${u.media.toFixed(1)}</div>
+          </div>
+        </div>
+      `).join('') || '<div style="padding: 20px; color: var(--text-muted); text-align: center;">Nenhum dado encontrado.</div>';
+
+      // Carrossel Elite Vendas (Top 20)
+      const elOperadores = document.getElementById('rankOperadoresContainer');
+      elOperadores.scrollTo({ left: 0 });
+      elOperadores.innerHTML = rankOperadoresFiltrado.slice(0, 20).map((op, i) => {
+        const classePodio = i === 0 ? 'top-1' : (i === 1 ? 'top-2' : (i === 2 ? 'top-3' : ''));
+        const icone = i === 0 ? '🔥' : (i === 1 ? '🥈' : (i === 2 ? '🥉' : '👤'));
+        return `
+          <div class="elite-card ${classePodio}">
+            <div class="elite-rank-badge">#${i + 1}</div>
+            <div style="font-size: 2.2rem; margin-bottom: 8px;">${icone}</div>
+            <div style="font-weight: 800; font-size: 2rem; color: var(--neon-blue); line-height: 1;">${op.total}</div>
+            <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 1px;">Cartões</div>
+            <div style="font-weight: 700; font-size: 1rem; margin-top: 16px; line-height: 1.2;">${op.nome.split(' ').slice(0,2).join(' ')}</div>
+            <div style="font-size: 0.8rem; color: var(--text-muted); margin-top: 4px;">${op.unidade}</div>
+          </div>
+        `;
+      }).join('') || '<div style="width: 100%; text-align: center; color: var(--text-muted); padding: 24px;">Nenhum dado encontrado.</div>';
+
+      // Sincroniza o filtro global com o Raio-X Detalhado
+      if (unidSelecionada !== 'todas') {
+        const selectRaioX = document.getElementById('unidadeSelectRaioX');
+        if (selectRaioX.value !== unidSelecionada) {
+          selectRaioX.value = unidSelecionada;
+        }
+        renderizarTabelaDetalhada();
+      }
+    }
+
+    function renderizarTabelaDetalhada() {
+      const unitName = document.getElementById('unidadeSelectRaioX').value;
+      if (!DADOS[unitName]) return;
+      const unitData = DADOS[unitName];
+      
+      document.getElementById('detalheTotalVendas').innerText = unitData.total;
+      document.getElementById('detalheTotalOps').innerText = unitData.operadores.length;
+
+      const opsOrdenados = [...unitData.operadores].sort((a, b) => b.total - a.total);
+
+      const tbody = document.getElementById('detalheTabelaBody');
+      tbody.innerHTML = opsOrdenados.map(op => {
+        let colsMeses = MESES.map(mes => {
+          const val = (op.vendas && op.vendas[mes]) ? op.vendas[mes] : 0;
+          const cssClass = val > 0 ? 'val-active' : 'val-zero';
+          return `<td><span class="month-val ${cssClass}">${val > 0 ? val : '-'}</span></td>`;
+        }).join('');
+        
+        return `<tr><td class="col-op">${op.nome}</td>${colsMeses}<td class="col-total" style="text-align: right;">${op.total}</td></tr>`;
+      }).join('');
+    }
+
+    window.onload = async () => {
+      const statusEl = document.getElementById('statusAtualizacao');
+      try {
+        const response = await fetch('https://script.google.com/macros/s/AKfycbws9yPBxADZeL68Gloxv-xfEUz6Bllf7ecMiVASBxoYNcso61jGLeH_C3o8DCPN9KAM/exec');
+        const textData = await response.text();
+        DADOS = JSON.parse(textData);
+
+        const agora = new Date();
+        const horaFormatada = agora.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        statusEl.innerText = `Inteligência e Desempenho de Vendas • Atualizado às ${horaFormatada}`;
+      } catch (e) {
+        console.error("Erro ao carregar dados da API:", e);
+        statusEl.innerText = "Erro ao sincronizar dados com a planilha.";
+        statusEl.style.color = "var(--neon-orange)";
+      }
+
+      carregarFiltros();
+      renderizarTabelaDetalhada();
+      
+      chartMetaGlobal = new ApexCharts(document.querySelector("#chartRadialMeta"), {
+        series: [0],
+        chart: { type: 'radialBar', height: 95, sparkline: { enabled: true } },
+        plotOptions: { radialBar: { startAngle: -90, endAngle: 90, hollow: { size: '45%' }, track: { background: 'rgba(255,255,255,0.05)' }, dataLabels: { name: { show: false }, value: { offsetY: -2, fontSize: '13px', fontWeight: 800, color: '#fff', formatter: v => v + "%" } } } },
+        fill: { type: 'gradient', gradient: { shade: 'dark', type: 'horizontal', colorStops: [{ offset: 0, color: '#00f0ff' }, { offset: 100, color: '#8a2be2' }] } },
+      });
+      chartMetaGlobal.render();
+
+      chartEvolucaoGlobal = new ApexCharts(document.querySelector("#chartEvolucao"), {
+        series: [
+          { name: 'Vendas', type: 'area', data: [] },
+          { name: 'Meta', type: 'line', data: [] }
+        ],
+        chart: { type: 'line', height: '100%', toolbar: { show: false }, background: 'transparent' },
+        theme: { mode: 'dark' },
+        colors: ['#00f0ff', '#8a2be2'],
+        fill: {
+          type: ['gradient', 'solid'],
+          gradient: { shadeIntensity: 1, opacityFrom: 0.5, opacityTo: 0.0, stops: [0, 100] }
+        },
+        stroke: { curve: 'smooth', width: [4, 2], dashArray: [0, 6] },
+        grid: { borderColor: 'rgba(255,255,255,0.05)' },
+        xaxis: { categories: MESES_LABELS, axisBorder: { show: false }, axisTicks: { show: false } },
+        legend: { position: 'top', horizontalAlign: 'right', labels: { colors: '#8a8a93' } },
+        dataLabels: { 
+          enabled: true,
+          enabledOnSeries: [0],
+          style: { fontSize: '12px', fontWeight: 'bold', colors: ['#fff'] },
+          background: { enabled: true, foreColor: '#00f0ff', padding: 5, borderRadius: 4, borderWidth: 0, opacity: 1 } 
+        }
+      });
+      chartEvolucaoGlobal.render();
+
+      aplicarFiltroGlobal();
+    };
+  </script>
+</body>
+</html>
