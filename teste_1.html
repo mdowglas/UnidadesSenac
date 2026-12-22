@@ -1,0 +1,26 @@
+const fs = require('fs');
+
+const MESES = ['jan_2026', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+function recalcularTudo(dados) {
+  Object.keys(dados).forEach(nomeUnidade => {
+    const unit = dados[nomeUnidade];
+    // Totais operadores
+    unit.operadores.forEach(op => {
+      op.total = MESES.reduce((soma, mes) => soma + (op.vendas[mes] || 0), 0);
+    });
+    // Vendas por mês da unidade
+    MESES.forEach(mes => {
+      unit.vendas[mes] = unit.operadores.reduce((soma, op) => soma + (op.vendas[mes] || 0), 0);
+    });
+    // Total unidade
+    unit.total = MESES.reduce((soma, mes) => soma + unit.vendas[mes], 0);
+  });
+  return dados;
+}
+
+// Executa
+let dados = JSON.parse(fs.readFileSync('dados.json', 'utf8'));
+dados = recalcularTudo(dados);
+fs.writeFileSync('dados-atualizado.json', JSON.stringify(dados, null, 2));
+console.log('✅ Totais atualizados em dados-atualizado.json');
